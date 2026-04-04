@@ -9,7 +9,7 @@ from pythonjsonlogger import jsonlogger
 
 from worker.config import get_settings
 from worker.prompts import build_opening_instruction, build_timeout_instruction, compose_system_prompt
-from worker.transcript_client import consume_next_turn_override, push_transcript_turn
+from worker.transcript_client import consume_next_turn_override, push_call_status, push_transcript_turn
 
 logger = logging.getLogger("agent-worker")
 handler = logging.StreamHandler()
@@ -19,6 +19,7 @@ logger.setLevel(logging.INFO)
 settings = get_settings()
 
 try:
+    from livekit import rtc
     from livekit.agents import Agent, AgentSession, JobContext, WorkerOptions, cli
     from livekit.agents.tts.stream_adapter import StreamAdapter
     from livekit.plugins import elevenlabs, openai, silero
@@ -257,8 +258,18 @@ async def entrypoint(ctx: JobContext) -> None:
     )
 
     start_time = time.monotonic()
+    disconnect_event = asyncio.Event()
+    disconnect_reason: str | None = None
 
     transcript_sink = settings.transcript_sink.strip().lower()
+
+    async def _emit_status(status: str) -> None:
+        if not call_id:
+            return
+        try:
+            await push_call_status(call_id=call_id, status=status)
+        except Exception:
+            logger.exception("Failed to push call status room=%s call_id=%s status=%s", ctx.room.name, call_id, status)
 
     async def _emit_turn(speaker: str, text: str, confidence: float = 1.0) -> None:
         text = text.strip()
@@ -320,6 +331,29 @@ async def entrypoint(ctx: JobContext) -> None:
         )
         asyncio.create_task(_emit_turn("assistant", text))
 
+    @ctx.room.on("participant_disconnected")
+    def on_participant_disconnected(disconnected_participant) -> None:  # type: ignore[no-untyped-def]
+        nonlocal disconnect_reason
+
+        if getattr(disconnected_participant, "identity", None) != participant.identity:
+            return
+
+        try:
+            disconnect_reason = rtc.DisconnectReason.Name(
+                getattr(disconnected_participant, "disconnect_reason", 0) or rtc.DisconnectReason.UNKNOWN_REASON
+            )
+        except Exception:
+            disconnect_reason = str(getattr(disconnected_participant, "disconnect_reason", "unknown"))
+
+        logger.info(
+            "Linked participant disconnected room=%s call_id=%s participant=%s reason=%s",
+            ctx.room.name,
+            call_id,
+            participant.identity,
+            disconnect_reason,
+        )
+        disconnect_event.set()
+
     async def _apply_owner_override(target_call_id: str) -> None:
         try:
             owner_text = await consume_next_turn_override(target_call_id)
@@ -347,14 +381,21 @@ async def entrypoint(ctx: JobContext) -> None:
         await handle.wait_for_playout()
 
     await session.start(room=ctx.room, agent=agent)
+    await _emit_status("in_progress")
     await session.generate_reply(instructions=opening_instruction)
 
-    while time.monotonic() - start_time < settings.max_call_duration_seconds:
+    while time.monotonic() - start_time < settings.max_call_duration_seconds and not disconnect_event.is_set():
         await asyncio.sleep(1)
+
+    if disconnect_event.is_set():
+        await _emit_status("completed")
+        ctx.shutdown(reason=disconnect_reason or "participant_disconnected")
+        return
 
     await session.generate_reply(instructions=build_timeout_instruction())
     await session.generate_reply(instructions=settings.agent_fallback_text)
-    await ctx.shutdown(reason="max_duration_reached")
+    await _emit_status("completed")
+    ctx.shutdown(reason="max_duration_reached")
 
 
 def run_agent_worker() -> None:

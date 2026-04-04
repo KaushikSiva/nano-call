@@ -150,3 +150,21 @@ def internal_add_transcript(payload: dict, db: Session = Depends(get_db)) -> dic
 
     turn = call_service.add_transcript_turn(db, call_id, speaker, text, start_ms, end_ms, confidence)
     return {"ok": True, "id": str(turn.id)}
+
+
+@router.post("/internal/call-status", dependencies=[Depends(require_api_token)])
+def internal_update_call_status(payload: dict, db: Session = Depends(get_db)) -> dict:
+    try:
+        call_id = uuid.UUID(str(payload["call_id"]))
+        status = CallStatus(str(payload["status"]))
+        provider_sid = payload.get("provider_sid")
+        provider_sid_text = str(provider_sid) if provider_sid is not None else None
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail="Invalid payload") from exc
+
+    call = call_service.get_call(db, call_id)
+    if not call:
+        raise HTTPException(status_code=404, detail="Call not found")
+
+    updated = call_service.update_status(db, call, status, provider_sid=provider_sid_text)
+    return {"ok": True, "status": updated.status.value}
