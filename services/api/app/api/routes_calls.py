@@ -11,11 +11,22 @@ from app.models.call import CallStatus
 from app.schemas.calls import (
     CallDetail,
     CallListResponse,
+    NextTurnClearResponse,
     CallResponse,
+    NextTurnConsumeResponse,
+    NextTurnOverrideRequest,
+    NextTurnOverrideResponse,
     OutboundCallRequest,
     TranscriptTurnResponse,
 )
 from app.services import calls as call_service
+from app.services.call_context import build_agent_context
+from app.services.turn_overrides import (
+    clear_next_turn_override,
+    consume_next_turn_override,
+    get_next_turn_override,
+    set_next_turn_override,
+)
 from app.services.livekit import generate_room_name, livekit_client
 from app.services.phone import normalize_e164
 
@@ -34,6 +45,7 @@ async def create_outbound_call(request: OutboundCallRequest, db: Session = Depen
 
     room_name = generate_room_name(settings.livekit_default_room_prefix)
     request.to = to
+    agent_context = build_agent_context(request.context)
 
     call = call_service.create_outbound_call(db, request, room_name, from_number)
     call_service.update_status(db, call, CallStatus.dialing)
@@ -55,6 +67,10 @@ async def create_outbound_call(request: OutboundCallRequest, db: Session = Depen
             from_number=from_number,
             participant_identity=participant_identity,
             metadata={"call_id": str(call.id), **request.metadata},
+            participant_metadata={
+                "call_id": str(call.id),
+                "context_json": agent_context,
+            },
         )
         if result.get("participant_id"):
             call.provider_sid = result["participant_id"]
@@ -97,3 +113,48 @@ def get_transcript(call_id: UUID, db: Session = Depends(get_db)) -> list[Transcr
         raise HTTPException(status_code=404, detail="Call not found")
     turns = call_service.list_transcript(db, call_id)
     return [TranscriptTurnResponse.model_validate(turn, from_attributes=True) for turn in turns]
+
+
+@router.post("/{call_id}/next-turn", response_model=NextTurnOverrideResponse)
+def set_call_next_turn_override(
+    call_id: UUID,
+    payload: NextTurnOverrideRequest,
+    db: Session = Depends(get_db),
+) -> NextTurnOverrideResponse:
+    if not call_service.get_call(db, call_id):
+        raise HTTPException(status_code=404, detail="Call not found")
+    set_next_turn_override(call_id, payload.text.strip())
+    return NextTurnOverrideResponse(ok=True)
+
+
+@router.post("/{call_id}/next-turn/consume", response_model=NextTurnConsumeResponse)
+def consume_call_next_turn_override(
+    call_id: UUID,
+    db: Session = Depends(get_db),
+) -> NextTurnConsumeResponse:
+    if not call_service.get_call(db, call_id):
+        raise HTTPException(status_code=404, detail="Call not found")
+    text = consume_next_turn_override(call_id)
+    return NextTurnConsumeResponse(text=text)
+
+
+@router.get("/{call_id}/next-turn", response_model=NextTurnConsumeResponse)
+def get_call_next_turn_override(
+    call_id: UUID,
+    db: Session = Depends(get_db),
+) -> NextTurnConsumeResponse:
+    if not call_service.get_call(db, call_id):
+        raise HTTPException(status_code=404, detail="Call not found")
+    text = get_next_turn_override(call_id)
+    return NextTurnConsumeResponse(text=text)
+
+
+@router.delete("/{call_id}/next-turn", response_model=NextTurnClearResponse)
+def clear_call_next_turn_override(
+    call_id: UUID,
+    db: Session = Depends(get_db),
+) -> NextTurnClearResponse:
+    if not call_service.get_call(db, call_id):
+        raise HTTPException(status_code=404, detail="Call not found")
+    clear_next_turn_override(call_id)
+    return NextTurnClearResponse(ok=True)

@@ -7,6 +7,9 @@ class PhoneMaskFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         msg = str(record.getMessage())
         record.msg = _mask_phone_numbers(msg)
+        # Ensure downstream formatters don't try to re-apply stale %-style args
+        # to the rewritten message.
+        record.args = ()
         return True
 
 

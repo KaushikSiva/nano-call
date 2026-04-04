@@ -37,11 +37,29 @@ services:
     ports:
       - "7880:7880"
       - "7881:7881/udp"
+    depends_on:
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:7880"]
       interval: 10s
       timeout: 3s
       retries: 20
+
+  livekit-sip:
+    image: livekit/sip:latest
+    command: ["--config", "/etc/livekit-sip.yaml"]
+    volumes:
+      - ./infra/livekit/livekit-sip.yaml:/etc/livekit-sip.yaml:ro
+    ports:
+      - "5060:5060/tcp"
+      - "5060:5060/udp"
+      - "10000-10100:10000-10100/udp"
+    depends_on:
+      redis:
+        condition: service_healthy
+      livekit-server:
+        condition: service_started
 
   api:
     build:
@@ -73,7 +91,7 @@ services:
 
   dashboard:
     build:
-      context: ./services/dashboard
+      context: ./services/dashboard-svelte
     env_file:
       - ./.env
     ports:

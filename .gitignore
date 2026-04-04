@@ -25,6 +25,9 @@ htmlcov/
 # Build and packaging
 build/
 dist/
+node_modules/
+.svelte-kit/
+services/dashboard-svelte/build/
 *.egg-info/
 .eggs/
 pip-wheel-metadata/

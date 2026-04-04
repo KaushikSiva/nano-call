@@ -139,8 +139,14 @@ def internal_add_transcript(payload: dict, db: Session = Depends(get_db)) -> dic
     except Exception as exc:
         raise HTTPException(status_code=422, detail="Invalid payload") from exc
 
-    if not call_service.get_call(db, call_id):
+    call = call_service.get_call(db, call_id)
+    if not call:
         raise HTTPException(status_code=404, detail="Call not found")
+
+    # In cloud/local mixed setups, webhook delivery can lag or be absent.
+    # If we're receiving transcript turns, the call is actively in progress.
+    if call.status in {CallStatus.queued, CallStatus.dialing, CallStatus.ringing}:
+        call_service.update_status(db, call, CallStatus.in_progress)
 
     turn = call_service.add_transcript_turn(db, call_id, speaker, text, start_ms, end_ms, confidence)
     return {"ok": True, "id": str(turn.id)}

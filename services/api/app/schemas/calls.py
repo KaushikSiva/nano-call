@@ -53,3 +53,19 @@ class TranscriptTurnResponse(BaseModel):
     end_ms: int
     confidence: float
     created_at: datetime
+
+
+class NextTurnOverrideRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class NextTurnOverrideResponse(BaseModel):
+    ok: bool = True
+
+
+class NextTurnConsumeResponse(BaseModel):
+    text: str | None = None
+
+
+class NextTurnClearResponse(BaseModel):
+    ok: bool = True
