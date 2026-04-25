@@ -10,10 +10,9 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   const pathname = event.url.pathname;
   const isUiApi = pathname.startsWith('/ui-api');
-  const isCalls = pathname.startsWith('/calls');
   const isEconomy = pathname.startsWith('/economy');
 
-  if ((isUiApi || isCalls || isEconomy) && !authed) {
+  if ((isUiApi || isEconomy) && !authed) {
     if (isUiApi) {
       return json({ detail: 'Authentication required' }, { status: 401 });
     }

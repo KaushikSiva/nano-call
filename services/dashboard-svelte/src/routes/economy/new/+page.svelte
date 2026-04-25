@@ -97,13 +97,13 @@
       };
       if (fromNumber.trim()) payload.from = fromNumber.trim();
 
-      const result = await fetchJson('/ui-api/calls/outbound', {
+      await fetchJson('/ui-api/calls/outbound', {
         method: 'POST',
         body: JSON.stringify(payload)
       });
 
       addLog(`Agent task launched for ${userTwoPhone.trim()}`, 'ok');
-      await goto(`/calls/${result.call_id}`);
+      await goto('/economy');
     } catch (err) {
       addLog(`Task launch failed: ${(err as Error).message}`, 'error');
     } finally {
@@ -126,7 +126,6 @@
         <nav class="botanical-nav">
           <a href="/economy">Overview</a>
           <a href="/economy/new" class="active">New Task</a>
-          <a href="/calls">Call Cases</a>
         </nav>
       </div>
       <a href="/logout" class="botanical-pill botanical-pill--ghost">Logout</a>

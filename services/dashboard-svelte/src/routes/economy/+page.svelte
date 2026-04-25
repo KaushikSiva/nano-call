@@ -208,7 +208,6 @@
         <nav class="botanical-nav">
           <a href="/economy" class="active">Overview</a>
           <a href="/economy/new">New Task</a>
-          <a href="/calls">Call Cases</a>
         </nav>
       </div>
       <a href="/logout" class="botanical-pill botanical-pill--ghost">Logout</a>
@@ -226,9 +225,6 @@
 
         <div class="botanical-actions">
           <a href="/economy/new" class="botanical-pill botanical-pill--primary">Compose New Task</a>
-          <a href={selectedCall ? `/calls/${selectedCall.id}` : '/calls'} class="botanical-pill botanical-pill--secondary">
-            Inspect Live Call
-          </a>
         </div>
 
         <div class="botanical-flow">
@@ -266,9 +262,6 @@
           <a href="https://faucet.circle.com" target="_blank" rel="noreferrer" class="botanical-inline-link">
             Open Circle Faucet
           </a>
-          {#if selectedCall}
-            <a href={`/calls/${selectedCall.id}`} class="botanical-inline-link">Open full case</a>
-          {/if}
         </div>
       </aside>
     </div>

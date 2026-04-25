@@ -18,7 +18,7 @@ setup_logging()
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
-app = FastAPI(title="VoiceCall API", version="0.1.0")
+app = FastAPI(title="CallProxy AI API", version="0.1.0")
 app.include_router(calls_router)
 app.include_router(webhooks_router)
 

@@ -1,28 +1,21 @@
-# VoiceCall
+# CallProxy AI
 
-Self-hosted phone calling platform with LiveKit + Twilio + AI voice agent, adapted as a hackathon demo for agentic voice commerce on Arc.
+Hackathon app for agentic phone commerce on Arc with Circle payments. An AI agent places a call on the user’s behalf, returns the transcript, and records the resulting payment proof.
 
 ## Services
-- `services/api`: FastAPI call orchestration, webhooks, persistence.
-- `services/agent-worker`: LiveKit voice agent worker (Deepgram + OpenAI + ElevenLabs).
-- `services/dashboard`: Basic operations dashboard.
-- `services/dashboard-svelte`: Realtime ops dashboard with projected Arc/USDC micropayment metrics per call.
-- `infra/livekit`: LiveKit server config.
-
-## Product Split
-- `Voice Ops`: outbound calling, live transcript monitoring, and operator overrides
-- `Agent Economy`: projected Arc/USDC settlement metrics derived from each call
-
-On the backend, these are separated into product modules under `services/api/app/products/voice_ops` and `services/api/app/products/agent_economy`.
+- `services/api`: FastAPI backend for task creation, transcript retrieval, projected economics, and Circle-backed payment records.
+- `services/agent-worker`: voice runtime worker used by the calling flow.
+- `services/dashboard-svelte`: hackathon dashboard for the agent economy product surface.
+- `services/nanopayments`: optional x402 seller service for premium paid endpoints.
 
 ## Hackathon Demo Angle
-The agent-economy sub product frames each voice conversation as a metered agent workflow:
+The app frames each phone task as a metered agent workflow:
 - caller turns are priced as intent-ingestion events
 - assistant turns are priced as agent response events
 - live call minutes are priced as orchestration time
 - transcript volume is priced as settlement throughput
 
-The dashboard exposes these as projected USDC nanopayments on Arc so you can demo how an AI voice system becomes an agentic micro-economy.
+The dashboard exposes these as projected USDC activity on Arc so you can demo how a phone-based AI system becomes an agentic micro-economy.
 
 ## Real Testnet Payment Flow
 The repo also supports a direct Circle Wallets flow for a more visible end-to-end hackathon demo:

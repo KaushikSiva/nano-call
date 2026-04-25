@@ -4,7 +4,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (locals.isAuthed) {
-    throw redirect(303, '/calls');
+    throw redirect(303, '/economy');
   }
   return {};
 };
@@ -27,6 +27,6 @@ export const actions: Actions = {
       maxAge: 60 * 60 * 24 * 7
     });
 
-    throw redirect(303, '/calls');
+    throw redirect(303, '/economy');
   }
 };
