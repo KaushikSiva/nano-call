@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     openai_tts_model: str = Field(alias="OPENAI_TTS_MODEL", default="gpt-4o-mini-tts")
     openai_tts_voice: str = Field(alias="OPENAI_TTS_VOICE", default="ash")
     openai_tts_speed: float = Field(alias="OPENAI_TTS_SPEED", default=1.0)
+    openai_tts_text_pacing: bool = Field(alias="OPENAI_TTS_TEXT_PACING", default=False)
     whisper_base_url: str = Field(alias="WHISPER_BASE_URL", default="http://host.docker.internal:8001/v1")
     whisper_api_key: str = Field(alias="WHISPER_API_KEY", default="local-whisper")
     whisper_model: str = Field(alias="WHISPER_MODEL", default="whisper-1")

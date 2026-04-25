@@ -34,6 +34,12 @@ Returns full call details.
 ### GET /v1/calls/{call_id}/transcript
 Returns ordered transcript turns.
 
+### GET /v1/calls/{call_id}/economics
+Returns projected micropayment metrics for the call, including estimated USDC volume, settlement count, and pricing breakdown.
+
+### GET /v1/calls/economics/summary
+Returns aggregate projected micropayment metrics for the filtered call set.
+
 ### POST /v1/webhooks/twilio
 Twilio callback endpoint; signature validated with `X-Twilio-Signature`.
 

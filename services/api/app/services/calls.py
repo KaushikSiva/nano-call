@@ -4,9 +4,11 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models.call import Call, CallDirection, CallStatus, TranscriptTurn
 from app.schemas.calls import OutboundCallRequest
 from app.services.call_state import can_transition
+from app.services.task_payments import maybe_create_completed_call_payment
 
 
 def create_outbound_call(
@@ -85,6 +87,7 @@ def update_status(
     if not can_transition(call.status, new_status):
         return call
 
+    previous_status = call.status
     now = datetime.now(tz=timezone.utc)
     if call.status != CallStatus.in_progress and new_status == CallStatus.in_progress:
         call.started_at = now
@@ -105,6 +108,10 @@ def update_status(
     db.add(call)
     db.commit()
     db.refresh(call)
+
+    if previous_status != CallStatus.completed and new_status == CallStatus.completed:
+        maybe_create_completed_call_payment(db, call, get_settings())
+
     return call
 
 

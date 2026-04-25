@@ -70,3 +70,23 @@ class AgentProfile(Base):
     model_config_json: Mapped[dict] = mapped_column(JSON, default=dict)
     safety_config_json: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow)
+
+
+class PaymentEvent(Base):
+    __tablename__ = "payment_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    call_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    product_key: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False, default="circle")
+    provider_payment_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    wallet_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    payer_address: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    seller_address: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    network: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    amount_usdc: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="settled")
+    tx_hash: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    explorer_url: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=datetime.utcnow, index=True)

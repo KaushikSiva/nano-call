@@ -9,6 +9,8 @@ class Settings(BaseSettings):
 
     env: str = "development"
     api_auth_token: str = Field(alias="API_AUTH_TOKEN")
+    circle_api_key: str | None = Field(alias="CIRCLE_API_KEY", default=None)
+    circle_test_api_key: str | None = Field(alias="CIRCLE_TEST_API_KEY", default=None)
 
     database_url: str = Field(alias="DATABASE_URL")
     redis_url: str = Field(alias="REDIS_URL")
@@ -33,6 +35,19 @@ class Settings(BaseSettings):
     transcript_retention_days: int = Field(alias="TRANSCRIPT_RETENTION_DAYS", default=30)
     max_call_duration_seconds: int = Field(alias="MAX_CALL_DURATION_SECONDS", default=900)
     agent_fallback_text: str = Field(alias="AGENT_FALLBACK_TEXT", default="Please try again shortly.")
+    micropayment_per_assistant_turn_usdc: float = Field(alias="MICROPAYMENT_PER_ASSISTANT_TURN_USDC", default=0.003)
+    micropayment_per_user_turn_usdc: float = Field(alias="MICROPAYMENT_PER_USER_TURN_USDC", default=0.001)
+    micropayment_per_call_minute_usdc: float = Field(alias="MICROPAYMENT_PER_CALL_MINUTE_USDC", default=0.012)
+    micropayment_per_transcript_char_usdc: float = Field(alias="MICROPAYMENT_PER_TRANSCRIPT_CHAR_USDC", default=0.00002)
+    nanopayments_base_url: str = Field(alias="NANOPAYMENTS_BASE_URL", default="http://localhost:3000")
+    nanopayments_seller_address: str | None = Field(alias="NANOPAYMENTS_SELLER_ADDRESS", default=None)
+    circle_entity_secret: str | None = Field(alias="CIRCLE_ENTITY_SECRET", default=None)
+    circle_wallet_address: str | None = Field(alias="CIRCLE_WALLET_ADDRESS", default=None)
+    circle_wallet_blockchain: str = Field(alias="CIRCLE_WALLET_BLOCKCHAIN", default="ARC-TESTNET")
+    circle_buyer_wallet_id: str | None = Field(alias="CIRCLE_BUYER_WALLET_ID", default=None)
+    circle_buyer_wallet_address: str | None = Field(alias="CIRCLE_BUYER_WALLET_ADDRESS", default=None)
+    circle_seller_wallet_id: str | None = Field(alias="CIRCLE_SELLER_WALLET_ID", default=None)
+    circle_payment_amount_usdc: float = Field(alias="CIRCLE_PAYMENT_AMOUNT_USDC", default=0.05)
 
 
 @lru_cache

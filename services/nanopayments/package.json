@@ -1,0 +1,15 @@
+{
+  "name": "voicecall-nanopayments",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@circle-fin/x402-batching": "latest",
+    "@x402/evm": "latest",
+    "express": "^4.21.2",
+    "thirdweb": "^5.109.0"
+  }
+}

@@ -12,8 +12,25 @@
     created_at: string;
   };
 
+  type EconomicsSummary = {
+    call_count: number;
+    total_estimated_usdc: number;
+    estimated_settlements: number;
+    assistant_turns: number;
+    user_turns: number;
+    billable_minutes: number;
+  };
+
   let allCalls: CallItem[] = [];
   let filteredCalls: CallItem[] = [];
+  let economics: EconomicsSummary = {
+    call_count: 0,
+    total_estimated_usdc: 0,
+    estimated_settlements: 0,
+    assistant_turns: 0,
+    user_turns: 0,
+    billable_minutes: 0
+  };
   let statusFilter = '';
   let searchFilter = '';
 
@@ -24,7 +41,6 @@
   let dialTopic = '';
 
   let dialLog: Array<{ message: string; level: 'ok' | 'error' | 'info' }> = [];
-
   let pollHandle: ReturnType<typeof setInterval> | null = null;
 
   const statusOptions = ['', 'queued', 'dialing', 'ringing', 'in_progress', 'completed', 'failed', 'no_answer', 'busy', 'canceled'];
@@ -77,13 +93,28 @@
 
   async function loadCalls(): Promise<void> {
     const query = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
-    const data = await fetchJson(`/ui-api/calls${query}`);
-    allCalls = Array.isArray(data.items) ? data.items : [];
+    const [callData, economicsData] = await Promise.all([
+      fetchJson(`/ui-api/calls${query}`),
+      fetchJson(`/ui-api/calls/economics/summary${query}`)
+    ]);
+    allCalls = Array.isArray(callData.items) ? callData.items : [];
+    economics = {
+      call_count: Number(economicsData.call_count || 0),
+      total_estimated_usdc: Number(economicsData.total_estimated_usdc || 0),
+      estimated_settlements: Number(economicsData.estimated_settlements || 0),
+      assistant_turns: Number(economicsData.assistant_turns || 0),
+      user_turns: Number(economicsData.user_turns || 0),
+      billable_minutes: Number(economicsData.billable_minutes || 0)
+    };
     applyFilters();
   }
 
+  function formatUsdc(value: number): string {
+    return `${Number(value || 0).toFixed(4)} USDC`;
+  }
+
   function appendDialLog(message: string, level: 'ok' | 'error' | 'info' = 'info'): void {
-    dialLog = [{ message: `[${new Date().toLocaleTimeString()}] ${message}`, level }, ...dialLog].slice(0, 30);
+    dialLog = [{ message: `[${new Date().toLocaleTimeString()}] ${message}`, level }, ...dialLog].slice(0, 10);
   }
 
   async function submitOutbound(): Promise<void> {
@@ -103,9 +134,7 @@
       metadata: { source: 'dashboard-ui' }
     };
 
-    if (dialFrom.trim()) {
-      body.from = dialFrom.trim();
-    }
+    if (dialFrom.trim()) body.from = dialFrom.trim();
 
     try {
       const result = await fetchJson('/ui-api/calls/outbound', {
@@ -136,106 +165,183 @@
   });
 </script>
 
-<main class="container ops-shell">
-  <section class="card shell-top">
-    <div>
-      <p class="eyebrow">Voicecall</p>
-      <h1>Realtime Voice Command Center</h1>
-      <p class="subtle">Launch outbound calls, monitor live activity, and override the next assistant turn in-flight.</p>
-    </div>
-    <a href="/logout" class="logout-link">Logout</a>
-  </section>
+<main class="botanical-shell">
+  <div class="botanical-grain" aria-hidden="true"></div>
 
-  <section class="kpi-grid">
-    <article class="kpi">
-      <h3>Visible Calls</h3>
-      <p>{filteredCalls.length}</p>
-    </article>
-    <article class="kpi">
-      <h3>In Progress</h3>
-      <p>{filteredCalls.filter((call) => ['dialing', 'ringing', 'in_progress'].includes(call.status)).length}</p>
-    </article>
-    <article class="kpi">
-      <h3>Failures</h3>
-      <p>{filteredCalls.filter((call) => ['failed', 'no_answer', 'busy', 'canceled'].includes(call.status)).length}</p>
-    </article>
-  </section>
+  <section class="botanical-ops-shell">
+    <header class="botanical-topbar">
+      <div class="botanical-brand">
+        <p class="botanical-kicker">Voice Ops</p>
+        <nav class="botanical-nav">
+          <a href="/calls" class="active">Call Queue</a>
+          <a href="/economy">Economy</a>
+          <a href="/economy/new">New Task</a>
+        </nav>
+      </div>
+      <a href="/logout" class="botanical-pill botanical-pill--ghost">Logout</a>
+    </header>
 
-  <section class="homepage-grid">
-    <section class="card">
-      <h2 class="surface-title">Place Outbound Call</h2>
-      <p class="subtle">Give objective and talking points before you dial.</p>
-
-      <form
-        class="toolbar"
-        on:submit|preventDefault={() => {
-          submitOutbound();
-        }}
-      >
-        <input bind:value={dialTo} type="tel" placeholder="+12145551234" required />
-        <input bind:value={dialFrom} type="tel" placeholder="Optional from number" />
-        <input bind:value={dialCustomer} type="text" placeholder="Customer name (optional)" />
-        <input bind:value={dialObjective} type="text" placeholder="Objective (e.g. qualify lead, schedule demo)" />
-        <textarea bind:value={dialTopic} rows="2" placeholder="What to speak about (key talking points)"></textarea>
-        <button type="submit">Call Now</button>
-      </form>
-
-      <ul class="ingestion-log">
-        {#each dialLog as row}
-          <li class={`log-${row.level}`}>{row.message}</li>
-        {/each}
-      </ul>
-    </section>
-
-    <section class="card">
-      <h2 class="surface-title">Live Feed Filters</h2>
-      <p class="subtle">Narrow the queue by status or identifiers.</p>
-      <div class="toolbar">
-        <select bind:value={statusFilter}>
-          {#each statusOptions as option}
-            <option value={option}>{option || 'All statuses'}</option>
-          {/each}
-        </select>
-        <input bind:value={searchFilter} type="search" placeholder="Filter by number or call ID" />
-        <button
-          type="button"
-          on:click={() => {
-            loadCalls().catch((err) => appendDialLog(`Refresh failed: ${err.message}`, 'error'));
-          }}
-        >
-          Refresh
-        </button>
+    <section class="botanical-ops-header">
+      <div>
+        <p class="botanical-kicker">Realtime operator surface</p>
+        <h1>Monitor active calls, place new outbound tasks, and open each case with live transcript control.</h1>
+        <p class="botanical-lead">
+          This view is the operating queue. Use it to dial quickly, filter the feed, and move into the detailed call case when intervention is needed.
+        </p>
+      </div>
+      <div class="botanical-ops-summary">
+        <div><span>Visible calls</span><strong>{filteredCalls.length}</strong></div>
+        <div><span>In progress</span><strong>{filteredCalls.filter((call) => ['dialing', 'ringing', 'in_progress'].includes(call.status)).length}</strong></div>
+        <div><span>Failures</span><strong>{filteredCalls.filter((call) => ['failed', 'no_answer', 'busy', 'canceled'].includes(call.status)).length}</strong></div>
+        <div><span>Tracked volume</span><strong>{formatUsdc(economics.total_estimated_usdc)}</strong></div>
       </div>
     </section>
-  </section>
 
-  <section class="card">
-    <h2 class="surface-title">Calls</h2>
-    <p class="subtle">Open any call to view transcript stream and override controls.</p>
+    <section class="botanical-ops-kpis">
+      <article>
+        <span>Estimated settlements</span>
+        <strong>{economics.estimated_settlements}</strong>
+      </article>
+      <article>
+        <span>Assistant turns</span>
+        <strong>{economics.assistant_turns}</strong>
+      </article>
+      <article>
+        <span>Caller turns</span>
+        <strong>{economics.user_turns}</strong>
+      </article>
+      <article>
+        <span>Billable minutes</span>
+        <strong>{economics.billable_minutes.toFixed(2)}</strong>
+      </article>
+    </section>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Call</th>
-          <th>Status</th>
-          <th>Direction</th>
-          <th>To</th>
-          <th>From</th>
-          <th>Created</th>
-        </tr>
-      </thead>
-      <tbody>
+    <section class="botanical-ops-workspace">
+      <article class="botanical-surface">
+        <div class="botanical-surface__header">
+          <div>
+            <p class="botanical-kicker">Place outbound call</p>
+            <h3>Queue a new voice task</h3>
+          </div>
+        </div>
+
+        <form
+          class="botanical-form"
+          on:submit|preventDefault={() => {
+            submitOutbound();
+          }}
+        >
+          <div class="botanical-form__row">
+            <label>
+              Destination
+              <input bind:value={dialTo} type="tel" placeholder="+12145551234" required />
+            </label>
+            <label>
+              From number
+              <input bind:value={dialFrom} type="tel" placeholder="Optional from number" />
+            </label>
+          </div>
+
+          <div class="botanical-form__row">
+            <label>
+              Customer name
+              <input bind:value={dialCustomer} type="text" placeholder="Optional customer name" />
+            </label>
+            <label>
+              Objective
+              <input bind:value={dialObjective} type="text" placeholder="Qualify lead, schedule demo, confirm status..." />
+            </label>
+          </div>
+
+          <label>
+            Talking points
+            <textarea bind:value={dialTopic} rows="4" placeholder="Key talking points for the call"></textarea>
+          </label>
+
+          <div class="botanical-form__actions">
+            <button type="submit" class="botanical-pill botanical-pill--primary">Call Now</button>
+          </div>
+        </form>
+
+        <ul class="botanical-log-list">
+          {#if dialLog.length === 0}
+            <li class="is-info">Waiting for the next dial action.</li>
+          {:else}
+            {#each dialLog as row}
+              <li class={`is-${row.level}`}>{row.message}</li>
+            {/each}
+          {/if}
+        </ul>
+      </article>
+
+      <article class="botanical-surface">
+        <div class="botanical-surface__header">
+          <div>
+            <p class="botanical-kicker">Filters</p>
+            <h3>Narrow the queue</h3>
+          </div>
+        </div>
+
+        <div class="botanical-form">
+          <div class="botanical-form__row">
+            <label>
+              Status
+              <select bind:value={statusFilter}>
+                {#each statusOptions as option}
+                  <option value={option}>{option || 'All statuses'}</option>
+                {/each}
+              </select>
+            </label>
+            <label>
+              Search
+              <input bind:value={searchFilter} type="search" placeholder="Filter by number or call ID" />
+            </label>
+          </div>
+
+          <div class="botanical-form__actions">
+            <button
+              type="button"
+              class="botanical-pill botanical-pill--secondary"
+              on:click={() => {
+                loadCalls().catch((err) => appendDialLog(`Refresh failed: ${err.message}`, 'error'));
+              }}
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="botanical-surface">
+      <div class="botanical-surface__header">
+        <div>
+          <p class="botanical-kicker">Call queue</p>
+          <h3>Open any case for transcript and controls</h3>
+        </div>
+      </div>
+
+      <div class="botanical-call-table">
+        <div class="botanical-call-table__head">
+          <span>Call</span>
+          <span>Status</span>
+          <span>Direction</span>
+          <span>To</span>
+          <span>From</span>
+          <span>Created</span>
+        </div>
+
         {#each filteredCalls as call}
-          <tr>
-            <td><a href={`/calls/${call.id}`}><code>{call.id.slice(0, 8)}</code></a></td>
-            <td><span class={`status-pill ${statusClass(call.status)}`}>{call.status}</span></td>
-            <td>{call.direction}</td>
-            <td>{call.to_number}</td>
-            <td>{call.from_number}</td>
-            <td>{new Date(call.created_at).toLocaleString()}</td>
-          </tr>
+          <a href={`/calls/${call.id}`} class="botanical-call-row">
+            <span><code>{call.id.slice(0, 8)}</code></span>
+            <span><strong class={`status-pill ${statusClass(call.status)}`}>{call.status}</strong></span>
+            <span>{call.direction}</span>
+            <span>{call.to_number}</span>
+            <span>{call.from_number}</span>
+            <span>{new Date(call.created_at).toLocaleString()}</span>
+          </a>
         {/each}
-      </tbody>
-    </table>
+      </div>
+    </section>
   </section>
 </main>

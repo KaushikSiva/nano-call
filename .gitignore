@@ -42,3 +42,7 @@ pip-wheel-metadata/
 .DS_Store
 .idea/
 .vscode/
+
+# Local hackathon setup helpers
+circle-wallet-setup/
+test_eleven.py

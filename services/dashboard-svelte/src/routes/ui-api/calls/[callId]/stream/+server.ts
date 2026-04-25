@@ -34,10 +34,11 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
 
         while (!cancelled) {
           try {
-            const [call, transcript, override] = await Promise.all([
+            const [call, transcript, override, economics] = await Promise.all([
               apiRequest<Record<string, unknown>>(`/v1/calls/${params.callId}`),
               apiRequest<Array<Record<string, unknown>>>(`/v1/calls/${params.callId}/transcript`),
-              apiRequest<{ text: string | null }>(`/v1/calls/${params.callId}/next-turn`)
+              apiRequest<{ text: string | null }>(`/v1/calls/${params.callId}/next-turn`),
+              apiRequest<Record<string, unknown>>(`/v1/calls/${params.callId}/economics`)
             ]);
 
             const fingerprint = JSON.stringify({
@@ -45,7 +46,8 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
               status: call.status,
               override: override.text,
               turn_count: transcript.length,
-              last_turn_id: transcript.length ? transcript[transcript.length - 1]?.id : null
+              last_turn_id: transcript.length ? transcript[transcript.length - 1]?.id : null,
+              total_estimated_usdc: economics.total_estimated_usdc
             });
 
             if (fingerprint !== lastFingerprint) {
@@ -53,7 +55,8 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
                 `event: snapshot\ndata: ${JSON.stringify({
                   call,
                   transcript,
-                  override: override.text
+                  override: override.text,
+                  economics
                 })}\n\n`
               );
               lastFingerprint = fingerprint;

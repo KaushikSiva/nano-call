@@ -89,6 +89,20 @@ services:
       livekit-server:
         condition: service_started
 
+  nanopayments:
+    build:
+      context: ./services/nanopayments
+    profiles: ["nanopayments"]
+    env_file:
+      - ./.env
+    environment:
+      API_BASE_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
+
   dashboard:
     build:
       context: ./services/dashboard-svelte

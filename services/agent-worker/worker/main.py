@@ -3,6 +3,7 @@ import inspect
 import json
 import logging
 import time
+from functools import lru_cache
 from typing import Any
 
 from pythonjsonlogger import jsonlogger
@@ -189,7 +190,7 @@ def build_tts() -> object:
             voice=settings.openai_tts_voice,
             speed=settings.openai_tts_speed,
         ),
-        text_pacing=True,
+        text_pacing=settings.openai_tts_text_pacing,
     )
 
 
@@ -210,6 +211,12 @@ def build_local_whisper_stt() -> object:
 
     logger.info("Configuring STT for local Whisper endpoint=%s model=%s", settings.whisper_base_url, settings.whisper_model)
     return openai.STT(**kwargs)
+
+
+@lru_cache(maxsize=1)
+def get_vad() -> object:
+    logger.info("Loading Silero VAD model")
+    return silero.VAD.load()
 
 
 async def entrypoint(ctx: JobContext) -> None:
@@ -251,7 +258,7 @@ async def entrypoint(ctx: JobContext) -> None:
 
     session = AgentSession(
         stt=build_local_whisper_stt(),
-        vad=silero.VAD.load(),
+        vad=get_vad(),
         llm=openai.LLM(model=settings.openai_model, api_key=settings.openai_api_key),
         tts=build_tts(),
         allow_interruptions=True,
@@ -378,7 +385,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # Clear the committed user turn so this turn doesn't also trigger an LLM reply.
         session.clear_user_turn()
         handle = session.say(owner_text, add_to_chat_ctx=True)
-        await handle.wait_for_playout()
+        asyncio.create_task(handle.wait_for_playout())
 
     await session.start(room=ctx.room, agent=agent)
     await _emit_status("in_progress")

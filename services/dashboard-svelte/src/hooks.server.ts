@@ -11,8 +11,9 @@ export const handle: Handle = async ({ event, resolve }) => {
   const pathname = event.url.pathname;
   const isUiApi = pathname.startsWith('/ui-api');
   const isCalls = pathname.startsWith('/calls');
+  const isEconomy = pathname.startsWith('/economy');
 
-  if ((isUiApi || isCalls) && !authed) {
+  if ((isUiApi || isCalls || isEconomy) && !authed) {
     if (isUiApi) {
       return json({ detail: 'Authentication required' }, { status: 401 });
     }
@@ -20,7 +21,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   if (pathname === '/' && authed) {
-    throw redirect(303, '/calls');
+    throw redirect(303, '/economy');
   }
 
   if (pathname === '/' && !authed) {
@@ -28,7 +29,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   if (PUBLIC_PATHS.has(pathname) && authed) {
-    throw redirect(303, '/calls');
+    throw redirect(303, '/economy');
   }
 
   return resolve(event);
